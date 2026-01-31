@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Doctor Dashboard • Smart Healthcare</title>
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <link rel="stylesheet" href="styles.css" />
+  <script>
+    // Update the page title with doctor's name once loaded
+    function updateTitle(doctorName) {
+      document.title = `${doctorName}'s Dashboard • Smart Healthcare`;
+    }
+  </script>
+  <style>
+    .status-badge {
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 0.85em;
+      font-weight: 600;
+    }
+    .status-badge.pending {
+      background: rgba(251, 191, 36, 0.2);
+      color: #fbbf24;
+    }
+    .status-badge.completed {
+      background: rgba(34, 197, 94, 0.2);
+      color: #22c55e;
+    }
+    .status-badge.confirmed {
+      background: rgba(6, 182, 212, 0.2);
+      color: #06b6d4;
+    }
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <div class="brand"><div class="brand-mark"></div><span>Smart Healthcare</span></div>
+      <nav class="nav-links">
+        <a href="doctor-dashboard.html" aria-current="page">Dashboard</a>
+        <a href="doctor-queue.html">Patient Queue</a>
+        <a href="doctor-prescriptions.html">Prescriptions</a>
+        <a href="doctor-schedule.html">Schedule</a>
+        <a class="cta" href="login.html">Logout</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="section">
+    <div class="container">
+      <section class="card">
+        <h1 class="h1">Doctor Dashboard</h1>
+        <p class="muted">Your personal dashboard with statistics and quick actions.</p>
+        
+        <!-- Doctor Info -->
+        <div id="doctorInfo" style="background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.2); border-radius: 8px; padding: 16px; margin: 16px 0;">
+          <h3 style="margin: 0 0 8px; color: #22c55e;">Welcome, <span id="doctorName">Dr. Loading...</span></h3>
+          <p style="margin: 0; color: var(--muted);">Specialty: <span id="doctorSpecialty">Loading...</span></p>
+        </div>
+
+        <!-- Doctor Statistics -->
+        <div style="margin-top: 24px;">
+          <h2 class="h1" style="font-size: 22px;">Today's Overview</h2>
+          <p class="muted">Your daily statistics and quick actions.</p>
+          
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 16px;">
+            <div style="background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.2); border-radius: 8px; padding: 16px; text-align: center;">
+              <h3 style="margin: 0 0 8px; color: #22c55e; font-size: 24px;" id="totalAppointments">0</h3>
+              <p style="margin: 0; color: var(--muted);">Total Appointments Today</p>
+            </div>
+            <div style="background: rgba(6,182,212,0.1); border: 1px solid rgba(6,182,212,0.2); border-radius: 8px; padding: 16px; text-align: center;">
+              <h3 style="margin: 0 0 8px; color: #06b6d4; font-size: 24px;" id="pendingAppointments">0</h3>
+              <p style="margin: 0; color: var(--muted);">In Queue</p>
+            </div>
+            <div style="background: rgba(167,139,250,0.1); border: 1px solid rgba(167,139,250,0.2); border-radius: 8px; padding: 16px; text-align: center;">
+              <h3 style="margin: 0 0 8px; color: #a78bfa; font-size: 24px;" id="completedAppointments">0</h3>
+              <p style="margin: 0; color: var(--muted);">Completed Today</p>
+            </div>
+          </div>
+          
+          <!-- Today's Appointments -->
+          <div style="margin-top: 32px;">
+            <h3 style="margin: 0 0 16px;">Today's Appointments</h3>
+            <div id="appointmentsList" style="background: rgba(255,255,255,0.03); border-radius: 8px; overflow: hidden;">
+              <!-- Appointments will be loaded here -->
+            </div>
+          </div>
+
+          <div style="margin-top: 24px;">
+            <h3 style="margin: 0 0 16px;">Quick Actions</h3>
+            <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+              <a href="doctor-queue.html" class="btn primary">View Patient Queue</a>
+              <a href="doctor-prescriptions.html" class="btn">Manage Prescriptions</a>
+              <a href="doctor-schedule.html" class="btn">Update Schedule</a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">© <span id="year"></span> Smart Healthcare</div>
+  </footer>
+
+  <script>
+    document.getElementById('year').textContent = new Date().getFullYear();
+    
+    // Check authentication
+    const token = localStorage.getItem('smartHealthcareToken');
+    const role = localStorage.getItem('smartHealthcareRole');
+    if (!token || role !== 'doctor') {
+      window.location.href = 'doctor-login.html';
+    }
+
+    // Logout handler (some pages may not have a .logout-btn; guard against null)
+    const logoutBtn = document.querySelector('.logout-btn');
+    if (logoutBtn) {
+      logoutBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        localStorage.removeItem('smartHealthcareToken');
+        localStorage.removeItem('smartHealthcareRole');
+        localStorage.removeItem('smartHealthcareUser');
+        window.location.href = 'doctor-login.html';
+      });
+    }
+
+    // Utility: normalize doctor name (avoid double "Dr. Dr.")
+    function formatDoctorName(name) {
+      if (!name) return 'Doctor';
+      // Accept variants like 'Dr. Name' or 'Dr Name' or already prefixed
+      if (/^dr\.?\s+/i.test(name)) return name;
+      return `Dr. ${name}`;
+    }
+
+    // If a doctor object was stored at login, use it as an immediate fallback
+    const stored = localStorage.getItem('smartHealthcareUser');
+    if (stored) {
+      try {
+        const storedDoctor = JSON.parse(stored);
+        if (storedDoctor && (storedDoctor.name || storedDoctor.full_name)) {
+          const displayName = storedDoctor.name || storedDoctor.full_name;
+          document.getElementById('doctorName').textContent = formatDoctorName(displayName);
+        }
+        if (storedDoctor && storedDoctor.specialty) {
+          document.getElementById('doctorSpecialty').textContent = storedDoctor.specialty;
+        }
+        if (storedDoctor && (storedDoctor.name || storedDoctor.full_name)) {
+          updateTitle(formatDoctorName(storedDoctor.name || storedDoctor.full_name));
+        }
+      } catch (e) {
+        // ignore parse errors
+      }
+    }
+    
+    // Load doctor information and statistics
+    async function loadDoctorDashboard() {
+      try {
+        // Fetch doctor profile from backend
+        const profileResponse = await fetch('/api/doctor/profile', {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Accept': 'application/json'
+          }
+        });
+
+        if (!profileResponse.ok) {
+          throw new Error('Failed to fetch doctor profile');
+        }
+
+        const profileData = await profileResponse.json();
+        const doctor = profileData.doctor;
+
+        // Update doctor info in the UI
+  // Use normalized name to avoid double 'Dr.' or missing name
+  document.getElementById('doctorName').textContent = formatDoctorName(doctor.name || doctor.full_name) || 'Doctor';
+  document.getElementById('doctorSpecialty').textContent = doctor.specialty || 'General Medicine';
+
+  // Update page title
+  updateTitle(formatDoctorName(doctor.name || doctor.full_name));
+
+        // Store updated info
+        localStorage.setItem('smartHealthcareUser', JSON.stringify(doctor));
+
+        // Fetch today's appointments
+        const response = await fetch('/api/booking/doctor-appointments', {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          }
+        });
+
+        if (!response.ok) throw new Error('Failed to fetch appointments');
+        
+        const data = await response.json();
+        const appointments = data.appointments;
+
+        // Update statistics - ensure we have valid data
+        const totalCount = Array.isArray(appointments) ? appointments.length : 0;
+        const pendingCount = Array.isArray(appointments) 
+          ? appointments.filter(app => app && (app.status === 'pending' || app.status === 'confirmed')).length 
+          : 0;
+        const completedCount = Array.isArray(appointments)
+          ? appointments.filter(app => app && app.status === 'completed').length
+          : 0;
+        
+        document.getElementById('totalAppointments').textContent = totalCount;
+        document.getElementById('pendingAppointments').textContent = pendingCount;
+        document.getElementById('completedAppointments').textContent = completedCount;
+
+        // Render appointments list
+        const appointmentsList = document.getElementById('appointmentsList');
+        if (!appointments || appointments.length === 0) {
+          appointmentsList.innerHTML = `
+            <div style="padding: 24px; text-align: center; color: var(--muted);">
+              No appointments scheduled for today
+            </div>
+          `;
+          return;
+        }
+
+        appointmentsList.innerHTML = appointments
+          .sort((a, b) => {
+            // Sort by queue position, then by appointment time
+            const posA = a.queue_position || 999;
+            const posB = b.queue_position || 999;
+            if (posA !== posB) return posA - posB;
+            return (a.appointment_time || '').localeCompare(b.appointment_time || '');
+          })
+          .map(app => {
+            const symptoms = app.symptoms || 'No symptoms provided';
+            const symptomsDisplay = symptoms.length > 50 ? symptoms.substring(0, 50) + '...' : symptoms;
+            return `
+            <div style="padding: 16px; border-bottom: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: space-between; align-items: center;">
+              <div>
+                <div style="font-weight: 600; margin-bottom: 4px;">
+                  ${app.patient_name || 'Unknown Patient'} 
+                  <span style="color: var(--muted); font-size: 0.9em; margin-left: 8px;">
+                    #${app.queue_position || 'N/A'}
+                  </span>
+                </div>
+                <div style="color: var(--muted); font-size: 0.9em;">
+                  ${app.appointment_time || 'N/A'} • ${symptomsDisplay}
+                </div>
+              </div>
+              <div>
+                <span class="status-badge ${app.status || 'pending'}">${app.status || 'pending'}</span>
+              </div>
+            </div>
+          `;
+          }).join('');
+      } catch (error) {
+        console.error('Error loading dashboard:', error);
+        // Show error message to user
+        const appointmentsList = document.getElementById('appointmentsList');
+        if (appointmentsList) {
+          appointmentsList.innerHTML = `
+            <div style="padding: 24px; text-align: center; background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.2); border-radius: 8px; color: #ef4444;">
+              <p style="margin: 0;">Failed to load appointments. Please refresh the page.</p>
+            </div>
+          `;
+        }
+        // Reset statistics on error
+        document.getElementById('totalAppointments').textContent = '0';
+        document.getElementById('pendingAppointments').textContent = '0';
+        document.getElementById('completedAppointments').textContent = '0';
+      }
+    }
+    
+    // Initialize
+    loadDoctorDashboard();
+    // Refresh data every minute
+    setInterval(loadDoctorDashboard, 60000);
+  </script>
+  <script src="static/nav-auth.js"></script>
+</body>
+</html>

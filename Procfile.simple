@@ -1,0 +1,4 @@
+# Alternative Procfile for platforms that don't support gunicorn
+# Rename this to Procfile if needed
+web: cd backend && python app.py
+

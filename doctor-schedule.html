@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Schedule • Smart Healthcare</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <div class="brand"><div class="brand-mark"></div><span>Smart Healthcare</span></div>
+      <nav class="nav-links">
+        <a href="doctor-dashboard.html">Dashboard</a>
+        <a href="doctor-queue.html">Patient Queue</a>
+        <a href="doctor-prescriptions.html">Prescriptions</a>
+        <a href="doctor-schedule.html" aria-current="page">Schedule</a>
+        <a class="cta" href="login.html">Logout</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="section">
+    <div class="container">
+      <section class="card">
+        <h1 class="h1">My Schedule</h1>
+        <p class="muted">Manage your available hours and appointment slots.</p>
+
+        <!-- Weekly Schedule -->
+        <div style="margin-top: 24px;">
+          <h2 class="h1" style="font-size: 22px;">Weekly Schedule</h2>
+          <div id="scheduleContainer">
+            <!-- Schedule will be loaded here -->
+          </div>
+
+          <!-- Add Schedule Button -->
+          <button onclick="showAddScheduleModal()" class="btn primary" style="margin-top: 16px;">
+            + Add Schedule
+          </button>
+        </div>
+
+        <!-- Break Time Settings -->
+        <div style="margin-top: 32px;">
+          <h2 class="h1" style="font-size: 22px;">Break Time</h2>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 12px;">
+            <div>
+              <label style="display: block; margin-bottom: 8px; font-weight: 600;">Break Start</label>
+              <input type="time" id="breakStart" 
+                     style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08); background: rgba(15, 22, 40, 0.8); color: var(--text);">
+            </div>
+            <div>
+              <label style="display: block; margin-bottom: 8px; font-weight: 600;">Break End</label>
+              <input type="time" id="breakEnd" 
+                     style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08); background: rgba(15, 22, 40, 0.8); color: var(--text);">
+            </div>
+          </div>
+          <button onclick="saveBreakTime()" class="btn" style="margin-top: 12px;">Save Break Time</button>
+        </div>
+
+        <!-- Appointment Duration -->
+        <div style="margin-top: 32px;">
+          <h2 class="h1" style="font-size: 22px;">Appointment Settings</h2>
+          <div style="margin-top: 12px;">
+            <label style="display: block; margin-bottom: 8px; font-weight: 600;">Average Appointment Duration</label>
+            <select id="appointmentDuration" 
+                    style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08); background: rgba(15, 22, 40, 0.8); color: var(--text);">
+              <option value="15">15 minutes</option>
+              <option value="20">20 minutes</option>
+              <option value="30">30 minutes</option>
+              <option value="45">45 minutes</option>
+              <option value="60">1 hour</option>
+            </select>
+          </div>
+          <button onclick="saveSettings()" class="btn" style="margin-top: 12px;">Save Settings</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">© <span id="year"></span> Smart Healthcare</div>
+  </footer>
+
+  <script>
+    document.getElementById('year').textContent = new Date().getFullYear();
+
+    // Load doctor's schedule
+    async function loadSchedule() {
+      const token = localStorage.getItem('smartHealthcareToken');
+      if (!token) {
+        window.location.href = 'doctor-login.html';
+        return;
+      }
+
+      try {
+        const response = await fetch('/api/doctor/profile', {
+          method: 'GET',
+          headers: {
+            'Accept': 'application/json',
+            'Authorization': `Bearer ${token}`
+          }
+        });
+
+        if (!response.ok) {
+          throw new Error(await response.text());
+        }
+
+        const data = await response.json();
+        const schedule = data.doctor?.availability || [];
+        
+        const container = document.getElementById('scheduleContainer');
+        container.innerHTML = '';
+
+        const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+        days.forEach(day => {
+          const daySchedule = schedule.find(s => s.day.toLowerCase() === day.toLowerCase()) || { 
+            day, 
+            slots: [] 
+          };
+
+          const scheduleCard = document.createElement('div');
+          scheduleCard.className = 'tile';
+          scheduleCard.style.marginBottom = '12px';
+          
+          const slots = daySchedule.slots || [];
+          const slotsHtml = slots.length > 0 
+            ? slots.map(slot => `
+                <div style="background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.2); border-radius: 6px; padding: 8px; margin: 8px 0;">
+                  ${slot.start} - ${slot.end}
+                  <button onclick="removeTimeSlot('${day}', '${slot.start}', '${slot.end}')" 
+                          style="float: right; background: none; border: none; color: #ef4444; cursor: pointer;">×</button>
+                </div>
+              `).join('')
+            : '<p class="muted" style="margin: 8px 0;">No time slots added</p>';
+
+          scheduleCard.innerHTML = `
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <h3 style="margin: 0;">${day}</h3>
+              <button onclick="showAddSlotModal('${day}')" class="btn">Add Slot</button>
+            </div>
+            <div style="margin-top: 12px;">
+              ${slotsHtml}
+            </div>
+          `;
+
+          container.appendChild(scheduleCard);
+        });
+
+        // Load break time and duration settings if available
+        if (data.doctor.breakTime) {
+          document.getElementById('breakStart').value = data.doctor.breakTime.start;
+          document.getElementById('breakEnd').value = data.doctor.breakTime.end;
+        }
+        if (data.doctor.appointmentDuration) {
+          document.getElementById('appointmentDuration').value = data.doctor.appointmentDuration;
+        }
+      } catch (error) {
+        console.error('Error loading schedule:', error);
+      }
+    }
+
+    // Add new time slot
+    async function addTimeSlot(day, start, end) {
+      const token = localStorage.getItem('smartHealthcareToken');
+      if (!token) return;
+
+      try {
+        const response = await fetch('/api/doctor/schedule', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            day,
+            slot: { start, end }
+          })
+        });
+
+        if (!response.ok) {
+          throw new Error(await response.text());
+        }
+
+        loadSchedule();
+      } catch (error) {
+        console.error('Error adding time slot:', error);
+        alert('Failed to add time slot: ' + error.message);
+      }
+    }
+
+    // Remove time slot
+    async function removeTimeSlot(day, start, end) {
+      if (!confirm('Are you sure you want to remove this time slot?')) return;
+
+      const token = localStorage.getItem('smartHealthcareToken');
+      if (!token) return;
+
+      try {
+        const response = await fetch('/api/doctor/schedule', {
+          method: 'DELETE',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            day,
+            slot: { start, end }
+          })
+        });
+
+        if (!response.ok) {
+          throw new Error(await response.text());
+        }
+
+        loadSchedule();
+      } catch (error) {
+        console.error('Error removing time slot:', error);
+        alert('Failed to remove time slot: ' + error.message);
+      }
+    }
+
+    // Save break time
+    async function saveBreakTime() {
+      const token = localStorage.getItem('smartHealthcareToken');
+      if (!token) return;
+
+      const breakStart = document.getElementById('breakStart').value;
+      const breakEnd = document.getElementById('breakEnd').value;
+
+      if (!breakStart || !breakEnd) {
+        alert('Please set both break start and end times');
+        return;
+      }
+
+      try {
+        const response = await fetch('/api/doctor/break-time', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            start: breakStart,
+            end: breakEnd
+          })
+        });
+
+        if (!response.ok) {
+          throw new Error(await response.text());
+        }
+
+        alert('Break time updated successfully');
+      } catch (error) {
+        console.error('Error saving break time:', error);
+        alert('Failed to save break time: ' + error.message);
+      }
+    }
+
+    // Save settings
+    async function saveSettings() {
+      const token = localStorage.getItem('smartHealthcareToken');
+      if (!token) return;
+
+      const duration = document.getElementById('appointmentDuration').value;
+
+      try {
+        const response = await fetch('/api/doctor/settings', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            appointmentDuration: parseInt(duration)
+          })
+        });
+
+        if (!response.ok) {
+          throw new Error(await response.text());
+        }
+
+        alert('Settings updated successfully');
+      } catch (error) {
+        console.error('Error saving settings:', error);
+        alert('Failed to save settings: ' + error.message);
+      }
+    }
+
+    // Show modal to add schedule
+    function showAddScheduleModal() {
+      const modal = document.createElement('div');
+      modal.style.cssText = `
+        position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+        background: rgba(0,0,0,0.8); display: flex; align-items: center;
+        justify-content: center; z-index: 1000; padding: 20px;
+      `;
+
+      modal.innerHTML = `
+        <div style="background: var(--card); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 24px; max-width: 500px; width: 100%;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+            <h2 style="margin: 0;">Add Schedule</h2>
+            <button onclick="this.closest('.modal').remove()" style="background: none; border: none; color: var(--muted); font-size: 24px; cursor: pointer;">×</button>
+          </div>
+
+          <form id="scheduleForm" onsubmit="handleAddSchedule(event)">
+            <div style="margin-bottom: 16px;">
+              <label style="display: block; margin-bottom: 8px; font-weight: 600;">Day</label>
+              <select name="day" required style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08); background: rgba(15, 22, 40, 0.8); color: var(--text);">
+                <option value="">Select a day</option>
+                <option value="Monday">Monday</option>
+                <option value="Tuesday">Tuesday</option>
+                <option value="Wednesday">Wednesday</option>
+                <option value="Thursday">Thursday</option>
+                <option value="Friday">Friday</option>
+                <option value="Saturday">Saturday</option>
+                <option value="Sunday">Sunday</option>
+              </select>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
+              <div>
+                <label style="display: block; margin-bottom: 8px; font-weight: 600;">Start Time</label>
+                <input type="time" name="start" required style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08); background: rgba(15, 22, 40, 0.8); color: var(--text);">
+              </div>
+              <div>
+                <label style="display: block; margin-bottom: 8px; font-weight: 600;">End Time</label>
+                <input type="time" name="end" required style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08); background: rgba(15, 22, 40, 0.8); color: var(--text);">
+              </div>
+            </div>
+
+            <div style="display: flex; gap: 12px;">
+              <button type="submit" class="btn primary" style="flex: 1;">Add Schedule</button>
+              <button type="button" onclick="this.closest('.modal').remove()" class="btn" style="flex: 1;">Cancel</button>
+            </div>
+          </form>
+        </div>
+      `;
+
+      modal.className = 'modal';
+      document.body.appendChild(modal);
+    }
+
+    // Handle add schedule form submission
+    function handleAddSchedule(event) {
+      event.preventDefault();
+      const form = event.target;
+      const day = form.day.value;
+      const start = form.start.value;
+      const end = form.end.value;
+
+      addTimeSlot(day, start, end);
+      form.closest('.modal').remove();
+    }
+
+    // Initialize
+    loadSchedule();
+  </script>
+  <script src="static/nav-auth.js"></script>
+</body>
+</html>

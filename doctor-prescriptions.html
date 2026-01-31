@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Prescriptions • Smart Healthcare</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <div class="brand"><div class="brand-mark"></div><span>Smart Healthcare</span></div>
+      <nav class="nav-links">
+        <a href="doctor-dashboard.html">Dashboard</a>
+        <a href="doctor-queue.html">Patient Queue</a>
+        <a href="doctor-prescriptions.html" aria-current="page">Prescriptions</a>
+        <a href="doctor-schedule.html">Schedule</a>
+        <a class="cta" href="login.html">Logout</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="section">
+    <div class="container">
+      <section class="card">
+        <h1 class="h1">Completed Prescriptions</h1>
+        <p class="muted">View and manage your completed prescriptions history.</p>
+
+        <!-- Filter Controls -->
+        <div style="margin: 20px 0; display: flex; gap: 16px;">
+          <div style="flex: 1;">
+            <label style="display: block; margin-bottom: 8px; font-weight: 600;">Date Range</label>
+            <select id="dateFilter" style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08); background: rgba(15, 22, 40, 0.8); color: var(--text);">
+              <option value="all">All Time</option>
+              <option value="today">Today</option>
+              <option value="week">This Week</option>
+              <option value="month">This Month</option>
+            </select>
+          </div>
+          <div style="flex: 1;">
+            <label style="display: block; margin-bottom: 8px; font-weight: 600;">Search</label>
+            <input type="text" id="searchInput" placeholder="Search by patient name or ID..." 
+                   style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08); background: rgba(15, 22, 40, 0.8); color: var(--text);">
+          </div>
+        </div>
+
+        <!-- Prescriptions List -->
+        <div id="prescriptionsList" style="margin-top: 20px;">
+          <!-- Prescriptions will be loaded here -->
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">© <span id="year"></span> Smart Healthcare</div>
+  </footer>
+
+  <script>
+    document.getElementById('year').textContent = new Date().getFullYear();
+
+    // Load completed prescriptions
+    async function loadCompletedPrescriptions() {
+      const token = localStorage.getItem('smartHealthcareToken');
+      if (!token) {
+        window.location.href = 'doctor-login.html';
+        return;
+      }
+
+      try {
+        const response = await fetch('/api/doctor/prescriptions', {
+          method: 'GET',
+          headers: {
+            'Accept': 'application/json',
+            'Authorization': `Bearer ${token}`
+          }
+        });
+
+        if (!response.ok) {
+          throw new Error(await response.text());
+        }
+
+        const data = await response.json();
+        const completedAppointments = data.appointments || [];
+
+        const prescriptionsList = document.getElementById('prescriptionsList');
+        
+        if (completedAppointments.length === 0) {
+          prescriptionsList.innerHTML = `
+            <div style="text-align: center; padding: 40px; background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.2); border-radius: 8px;">
+              <h3 style="color: #f59e0b; margin: 0;">No completed prescriptions yet</h3>
+              <p style="color: var(--muted); margin: 8px 0;">Completed prescriptions will appear here.</p>
+            </div>
+          `;
+          return;
+        }
+
+        prescriptionsList.innerHTML = '';
+        completedAppointments.forEach(appointment => {
+          const prescriptionCard = document.createElement('div');
+          prescriptionCard.className = 'tile';
+          prescriptionCard.style.marginBottom = '16px';
+          
+          // Format medicines list
+          const medicinesList = Array.isArray(appointment.medicines) 
+            ? appointment.medicines.map(med => 
+                `<li>${med.name} - ${med.dosage} (${med.duration})</li>`
+              ).join('')
+            : '';
+
+          prescriptionCard.innerHTML = `
+            <div style="display: flex; justify-content: space-between; align-items: start;">
+              <div>
+                <h3 style="margin: 0 0 8px;">#${appointment.prescription_id}</h3>
+                <p class="muted" style="margin: 4px 0;">Doctor: ${appointment.doctor_name || 'Unknown'}</p>
+                <p class="muted" style="margin: 4px 0;">Patient: ${appointment.patient_email || 'Unknown'}</p>
+                <p class="muted" style="margin: 4px 0;">Date: ${new Date(appointment.appointment_date).toLocaleDateString()}</p>
+                <p class="muted" style="margin: 4px 0;">Time: ${appointment.appointment_time || 'Not specified'}</p>
+              </div>
+              <div>
+                <button class="btn" onclick="viewPrescriptionDetails('${appointment.id}')">View Details</button>
+              </div>
+            </div>
+            <div style="margin-top: 16px;">
+              <h4 style="margin: 0 0 8px;">Prescribed Medicines:</h4>
+              <ul style="margin: 0; padding-left: 20px; color: var(--muted);">
+                ${medicinesList}
+              </ul>
+            </div>
+            ${appointment.notes ? `
+              <div style="margin-top: 12px;">
+                <h4 style="margin: 0 0 4px;">Notes:</h4>
+                <p style="margin: 0; color: var(--muted);">${appointment.notes}</p>
+              </div>
+            ` : ''}
+          `;
+
+          prescriptionsList.appendChild(prescriptionCard);
+        });
+      } catch (error) {
+        console.error('Error loading prescriptions:', error);
+        document.getElementById('prescriptionsList').innerHTML = `
+          <div style="text-align: center; padding: 40px; background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.2); border-radius: 8px;">
+            <h3 style="color: #ef4444; margin: 0;">Failed to load prescriptions</h3>
+            <p style="color: var(--muted); margin: 8px 0;">${error.message || 'Please try again later.'}</p>
+          </div>
+        `;
+      }
+    }
+
+    // View prescription details modal
+    function viewPrescriptionDetails(prescriptionId) {
+      // Implementation similar to the one in doctor-queue.html
+      // You can reuse the modal code from there
+    }
+
+    // Initialize
+    loadCompletedPrescriptions();
+
+    // Setup filters
+    document.getElementById('dateFilter').addEventListener('change', loadCompletedPrescriptions);
+    document.getElementById('searchInput').addEventListener('input', function(e) {
+      const searchText = e.target.value.toLowerCase();
+      const cards = document.querySelectorAll('#prescriptionsList .tile');
+      cards.forEach(card => {
+        const text = card.textContent.toLowerCase();
+        card.style.display = text.includes(searchText) ? '' : 'none';
+      });
+    });
+  </script>
+  <script src="static/nav-auth.js"></script>
+</body>
+</html>

@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin Dashboard • Smart Healthcare</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    /* Admin-specific styles - Different from doctor/user dashboards */
+    :root {
+      --admin-primary: #8b5cf6;
+      --admin-secondary: #ec4899;
+      --admin-accent: #f59e0b;
+      --admin-danger: #ef4444;
+      --admin-success: #10b981;
+    }
+    
+    .admin-header {
+      background: linear-gradient(135deg, var(--admin-primary), var(--admin-secondary));
+      padding: 24px 0;
+      margin-bottom: 32px;
+      border-bottom: 3px solid rgba(255,255,255,0.1);
+    }
+    
+    .admin-header h1 {
+      color: white;
+      margin: 0;
+      font-size: 32px;
+      font-weight: 700;
+    }
+    
+    .admin-header p {
+      color: rgba(255,255,255,0.9);
+      margin: 8px 0 0 0;
+    }
+    
+    .admin-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 32px;
+    }
+    
+    .stat-card {
+      background: linear-gradient(135deg, rgba(139, 92, 246, 0.1), rgba(236, 72, 153, 0.1));
+      border: 1px solid rgba(139, 92, 246, 0.3);
+      border-radius: 12px;
+      padding: 20px;
+      text-align: center;
+    }
+    
+    .stat-card h3 {
+      font-size: 32px;
+      margin: 0 0 8px 0;
+      color: var(--admin-primary);
+      font-weight: 700;
+    }
+    
+    .stat-card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    
+    .admin-section {
+      background: rgba(255,255,255,0.02);
+      border: 1px solid rgba(139, 92, 246, 0.2);
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+    
+    .admin-section h2 {
+      color: var(--admin-primary);
+      margin: 0 0 16px 0;
+      font-size: 24px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    .admin-section h2::before {
+      content: "⚡";
+      font-size: 24px;
+    }
+    
+    .admin-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 24px;
+      border-bottom: 2px solid rgba(139, 92, 246, 0.2);
+      flex-wrap: wrap;
+    }
+    
+    .admin-tab {
+      padding: 12px 20px;
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-weight: 600;
+      border-bottom: 3px solid transparent;
+      transition: all 0.3s;
+    }
+    
+    .admin-tab:hover {
+      color: var(--admin-primary);
+    }
+    
+    .admin-tab.active {
+      color: var(--admin-primary);
+      border-bottom-color: var(--admin-primary);
+    }
+    
+    .tab-content {
+      display: none;
+    }
+    
+    .tab-content.active {
+      display: block;
+    }
+    
+    .admin-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 16px;
+    }
+    
+    .admin-table th {
+      background: rgba(139, 92, 246, 0.1);
+      padding: 12px;
+      text-align: left;
+      border-bottom: 2px solid rgba(139, 92, 246, 0.3);
+      color: var(--admin-primary);
+      font-weight: 600;
+    }
+    
+    .admin-table td {
+      padding: 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    
+    .admin-table tr:hover {
+      background: rgba(139, 92, 246, 0.05);
+    }
+    
+    .btn-admin {
+      background: linear-gradient(135deg, var(--admin-primary), var(--admin-secondary));
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: transform 0.2s;
+    }
+    
+    .btn-admin:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(139, 92, 246, 0.4);
+    }
+    
+    .btn-danger {
+      background: var(--admin-danger);
+      color: white;
+    }
+    
+    .btn-success {
+      background: var(--admin-success);
+      color: white;
+    }
+    
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 16px;
+      margin-top: 16px;
+    }
+    
+    .form-group {
+      display: flex;
+      flex-direction: column;
+    }
+    
+    .form-group label {
+      margin-bottom: 6px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    
+    .form-group input,
+    .form-group select {
+      padding: 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(139, 92, 246, 0.3);
+      background: rgba(255,255,255,0.05);
+      color: var(--text);
+    }
+    
+    .message {
+      padding: 12px;
+      border-radius: 8px;
+      margin: 16px 0;
+      display: none;
+    }
+    
+    .message.success {
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: var(--admin-success);
+    }
+    
+    .message.error {
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      color: var(--admin-danger);
+    }
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <div class="brand"><div class="brand-mark"></div><span>Smart Healthcare</span></div>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a class="cta" href="admin.html" aria-current="page" style="background: linear-gradient(135deg, #8b5cf6, #ec4899);">Admin Dashboard</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Admin Header -->
+  <div class="admin-header">
+    <div class="container">
+      <h1>🔐 Admin Control Panel</h1>
+      <p>Complete system management and control</p>
+    </div>
+  </div>
+
+  <main class="section">
+    <div class="container">
+      <!-- Statistics Overview -->
+      <div class="admin-stats">
+        <div class="stat-card">
+          <h3 id="totalDoctors">0</h3>
+          <p>Total Doctors</p>
+        </div>
+        <div class="stat-card">
+          <h3 id="totalUsers">0</h3>
+          <p>Total Users</p>
+        </div>
+        <div class="stat-card">
+          <h3 id="totalAppointments">0</h3>
+          <p>Total Appointments</p>
+        </div>
+        <div class="stat-card">
+          <h3 id="pendingAppointments">0</h3>
+          <p>Pending Appointments</p>
+        </div>
+      </div>
+
+      <!-- Admin Tabs -->
+      <div class="admin-tabs">
+        <button class="admin-tab active" onclick="switchTab('doctors')">👨‍⚕️ Manage Doctors</button>
+        <button class="admin-tab" onclick="switchTab('users')">👥 Manage Users</button>
+        <button class="admin-tab" onclick="switchTab('appointments')">📅 Manage Appointments</button>
+        <button class="admin-tab" onclick="switchTab('queue')">📋 Queue Control</button>
+        <button class="admin-tab" onclick="switchTab('settings')">⚙️ System Settings</button>
+      </div>
+
+      <!-- Doctors Management Tab -->
+      <div id="tab-doctors" class="tab-content active">
+        <div class="admin-section">
+          <h2>Add New Doctor</h2>
+          <div id="doctorMessage" class="message"></div>
+          <form id="addDoctorForm" class="form-grid">
+            <div class="form-group">
+              <label>Name *</label>
+              <input type="text" id="doctorName" required placeholder="Dr. John Doe">
+            </div>
+            <div class="form-group">
+              <label>Email *</label>
+              <input type="email" id="doctorEmail" required placeholder="doctor@smarthealthcare.com">
+            </div>
+            <div class="form-group">
+              <label>Password *</label>
+              <input type="password" id="doctorPassword" required placeholder="Enter password">
+            </div>
+            <div class="form-group">
+              <label>Specialty *</label>
+              <select id="doctorSpecialty" required>
+                <option value="">Select Specialty</option>
+                <option value="Cardiology">Cardiology</option>
+                <option value="Neurology">Neurology</option>
+                <option value="Pediatrics">Pediatrics</option>
+                <option value="Orthopedics">Orthopedics</option>
+                <option value="Dermatology">Dermatology</option>
+                <option value="Internal Medicine">Internal Medicine</option>
+                <option value="General Medicine">General Medicine</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Phone</label>
+              <input type="tel" id="doctorPhone" placeholder="+1-555-0100">
+            </div>
+            <div class="form-group">
+              <label>Experience</label>
+              <input type="text" id="doctorExperience" placeholder="10 years">
+            </div>
+            <div class="form-group">
+              <label>Rating</label>
+              <input type="number" id="doctorRating" min="0" max="5" step="0.1" value="0.0" placeholder="4.5">
+            </div>
+            <div class="form-group">
+              <label>Availability</label>
+              <input type="text" id="doctorAvailability" placeholder="Mon-Fri 9AM-5PM">
+            </div>
+          </form>
+          <button class="btn-admin" onclick="addDoctor()" style="margin-top: 16px;">➕ Add Doctor to Database</button>
+        </div>
+
+        <div class="admin-section">
+          <h2>All Doctors</h2>
+          <button class="btn-admin" onclick="loadDoctors()" style="margin-bottom: 16px;">🔄 Refresh List</button>
+          <div id="doctorsList" style="overflow-x: auto;">
+            <p>Loading doctors...</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Users Management Tab -->
+      <div id="tab-users" class="tab-content">
+        <div class="admin-section">
+          <h2>All Users</h2>
+          <button class="btn-admin" onclick="loadUsers()" style="margin-bottom: 16px;">🔄 Refresh List</button>
+          <div id="usersList" style="overflow-x: auto;">
+            <p>Loading users...</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Appointments Management Tab -->
+      <div id="tab-appointments" class="tab-content">
+        <div class="admin-section">
+          <h2>All Appointments</h2>
+          <button class="btn-admin" onclick="loadAppointments()" style="margin-bottom: 16px;">🔄 Refresh List</button>
+          <div id="appointmentsList" style="overflow-x: auto;">
+            <p>Loading appointments...</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Queue Control Tab -->
+      <div id="tab-queue" class="tab-content">
+        <div class="admin-section">
+          <h2>Queue Management</h2>
+          <p class="muted">View and manage patient queues across all doctors</p>
+          <button class="btn-admin" onclick="loadQueueData()" style="margin-bottom: 16px;">🔄 Refresh Queue Data</button>
+          <div id="queueList" style="overflow-x: auto;">
+            <p>Loading queue data...</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- System Settings Tab -->
+      <div id="tab-settings" class="tab-content">
+        <div class="admin-section">
+          <h2>System Settings</h2>
+          <p class="muted">Configure system-wide settings and preferences</p>
+          <div style="margin-top: 24px;">
+            <h3 style="color: var(--admin-primary); margin-bottom: 16px;">Database Information</h3>
+            <div style="background: rgba(139, 92, 246, 0.1); padding: 16px; border-radius: 8px;">
+              <p><strong>Database:</strong> smarthealthcare</p>
+              <p><strong>MongoDB URI:</strong> mongodb://localhost:27017</p>
+              <p><strong>Collections:</strong> doctors, users, bookings, admins</p>
+            </div>
+          </div>
+          <div style="margin-top: 24px;">
+            <h3 style="color: var(--admin-primary); margin-bottom: 16px;">Quick Actions</h3>
+            <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+              <button class="btn-admin" onclick="refreshAllData()">🔄 Refresh All Data</button>
+              <button class="btn-admin btn-success" onclick="exportData()">📥 Export Data</button>
+              <button class="btn-admin" onclick="clearCache()">🗑️ Clear Cache</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">© <span id="year"></span> Smart Healthcare - Admin Panel</div>
+  </footer>
+
+  <script>
+    document.getElementById('year').textContent = new Date().getFullYear();
+    
+    // Check admin authentication
+    const token = localStorage.getItem('smartHealthcareToken');
+    const role = localStorage.getItem('smartHealthcareRole');
+    if (!token || role !== 'admin') {
+      alert('Admin access required. Redirecting to login...');
+      window.location.href = 'admin-login.html';
+    }
+
+    function logout() {
+      localStorage.removeItem('smartHealthcareToken');
+      localStorage.removeItem('smartHealthcareRole');
+      localStorage.removeItem('smartHealthcareUser');
+    }
+
+    function switchTab(tabName) {
+      // Hide all tabs
+      document.querySelectorAll('.tab-content').forEach(tab => {
+        tab.classList.remove('active');
+      });
+      document.querySelectorAll('.admin-tab').forEach(btn => {
+        btn.classList.remove('active');
+      });
+      
+      // Show selected tab
+      document.getElementById(`tab-${tabName}`).classList.add('active');
+      event.target.classList.add('active');
+      
+      // Load data for the tab
+      if (tabName === 'doctors') loadDoctors();
+      else if (tabName === 'users') loadUsers();
+      else if (tabName === 'appointments') loadAppointments();
+      else if (tabName === 'queue') loadQueueData();
+    }
+
+    // Load statistics
+    async function loadStatistics() {
+      try {
+        const token = localStorage.getItem('smartHealthcareToken');
+        const response = await fetch('/api/admin/statistics', {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          document.getElementById('totalDoctors').textContent = data.total_doctors || 0;
+          document.getElementById('totalUsers').textContent = data.total_users || 0;
+          document.getElementById('totalAppointments').textContent = data.total_appointments || 0;
+          document.getElementById('pendingAppointments').textContent = data.pending_appointments || 0;
+        }
+        
+        // Fallback: Load doctors count
+        const doctorsRes = await fetch('/api/booking/doctors');
+        const doctorsData = await doctorsRes.json();
+        if (!document.getElementById('totalDoctors').textContent) {
+          document.getElementById('totalDoctors').textContent = doctorsData.doctors?.length || 0;
+        }
+      } catch (error) {
+        console.error('Error loading statistics:', error);
+      }
+    }
+
+    // Add Doctor
+    async function addDoctor() {
+      const form = document.getElementById('addDoctorForm');
+      const messageDiv = document.getElementById('doctorMessage');
+      
+      const formData = {
+        name: document.getElementById('doctorName').value,
+        email: document.getElementById('doctorEmail').value,
+        password: document.getElementById('doctorPassword').value,
+        specialty: document.getElementById('doctorSpecialty').value,
+        phone: document.getElementById('doctorPhone').value || '',
+        experience: document.getElementById('doctorExperience').value || '',
+        rating: parseFloat(document.getElementById('doctorRating').value) || 0.0,
+        availability: document.getElementById('doctorAvailability').value || ''
+      };
+      
+      if (!formData.name || !formData.email || !formData.password || !formData.specialty) {
+        showMessage(messageDiv, 'Please fill in all required fields (*)', 'error');
+        return;
+      }
+      
+      try {
+        const response = await fetch('/api/auth/register-doctor', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(formData)
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+          showMessage(messageDiv, `✓ Doctor "${formData.name}" added successfully!`, 'success');
+          form.reset();
+          loadDoctors();
+          loadStatistics();
+        } else {
+          showMessage(messageDiv, `Error: ${data.message}`, 'error');
+        }
+      } catch (error) {
+        showMessage(messageDiv, `Error: ${error.message}`, 'error');
+      }
+    }
+
+    function showMessage(div, message, type) {
+      div.textContent = message;
+      div.className = `message ${type}`;
+      div.style.display = 'block';
+      setTimeout(() => {
+        div.style.display = 'none';
+      }, 5000);
+    }
+
+    // Load Doctors
+    async function loadDoctors() {
+      const listDiv = document.getElementById('doctorsList');
+      listDiv.innerHTML = '<p>Loading doctors...</p>';
+      
+      try {
+        const response = await fetch('/api/booking/doctors');
+        const data = await response.json();
+        
+        if (data.doctors && data.doctors.length > 0) {
+          let html = '<table class="admin-table"><thead><tr>';
+          html += '<th>Name</th><th>Email</th><th>Specialty</th><th>Phone</th><th>Rating</th><th>Actions</th>';
+          html += '</tr></thead><tbody>';
+          
+          data.doctors.forEach(doctor => {
+            html += '<tr>';
+            html += `<td>${doctor.name || 'N/A'}</td>`;
+            html += `<td>${doctor.email || 'N/A'}</td>`;
+            html += `<td>${doctor.specialty || 'N/A'}</td>`;
+            html += `<td>${doctor.phone || 'N/A'}</td>`;
+            html += `<td>${doctor.rating || 0.0}</td>`;
+            html += `<td><button class="btn-admin btn-danger" style="padding: 6px 12px; font-size: 12px;" onclick="deleteDoctor('${doctor.email}')">Delete</button></td>`;
+            html += '</tr>';
+          });
+          
+          html += '</tbody></table>';
+          html += `<p style="margin-top: 16px; color: var(--muted);">Total: ${data.doctors.length} doctors</p>`;
+          listDiv.innerHTML = html;
+        } else {
+          listDiv.innerHTML = '<p>No doctors found.</p>';
+        }
+      } catch (error) {
+        listDiv.innerHTML = `<p style="color: var(--admin-danger);">Error: ${error.message}</p>`;
+      }
+    }
+
+    // Load Users
+    async function loadUsers() {
+      const listDiv = document.getElementById('usersList');
+      listDiv.innerHTML = '<p>Loading users...</p>';
+      
+      try {
+        const token = localStorage.getItem('smartHealthcareToken');
+        const response = await fetch('/api/admin/users', {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok && data.users && data.users.length > 0) {
+          let html = '<table class="admin-table"><thead><tr>';
+          html += '<th>Name</th><th>Email</th><th>Phone</th><th>Gender</th><th>Date of Birth</th><th>Address</th><th>Blood Group</th><th>Emergency Contact</th><th>Registered</th>';
+          html += '</tr></thead><tbody>';
+          
+          data.users.forEach(user => {
+            html += '<tr>';
+            html += `<td>${user.full_name || 'N/A'}</td>`;
+            html += `<td>${user.email || 'N/A'}</td>`;
+            html += `<td>${user.phone || 'N/A'}</td>`;
+            html += `<td>${user.gender || 'N/A'}</td>`;
+            html += `<td>${user.date_of_birth || 'N/A'}</td>`;
+            const address = [user.address, user.city, user.state, user.zip_code].filter(Boolean).join(', ') || 'N/A';
+            html += `<td>${address}</td>`;
+            html += `<td>${user.blood_group || 'N/A'}</td>`;
+            html += `<td>${user.emergency_contact || 'N/A'}<br><small style="color: var(--muted);">${user.emergency_phone || ''}</small></td>`;
+            html += `<td>${user.created_at ? new Date(user.created_at).toLocaleDateString() : 'N/A'}</td>`;
+            html += '</tr>';
+          });
+          
+          html += '</tbody></table>';
+          html += `<p style="margin-top: 16px; color: var(--muted);">Total: ${data.users.length} users</p>`;
+          listDiv.innerHTML = html;
+        } else {
+          listDiv.innerHTML = '<p>No users found.</p>';
+        }
+      } catch (error) {
+        listDiv.innerHTML = `<p style="color: var(--admin-danger);">Error: ${error.message}</p>`;
+      }
+    }
+
+    // Load Appointments
+    async function loadAppointments() {
+      const listDiv = document.getElementById('appointmentsList');
+      listDiv.innerHTML = '<p>Loading appointments...</p>';
+      
+      try {
+        const token = localStorage.getItem('smartHealthcareToken');
+        const response = await fetch('/api/admin/appointments', {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok && data.appointments && data.appointments.length > 0) {
+          let html = '<table class="admin-table"><thead><tr>';
+          html += '<th>Patient</th><th>Doctor</th><th>Date</th><th>Time</th><th>Status</th><th>Queue</th>';
+          html += '</tr></thead><tbody>';
+          
+          data.appointments.forEach(apt => {
+            html += '<tr>';
+            html += `<td>${apt.patient_name}<br><small style="color: var(--muted);">${apt.patient_email}</small></td>`;
+            html += `<td>${apt.doctor_name}<br><small style="color: var(--muted);">${apt.doctor_email}</small></td>`;
+            html += `<td>${apt.appointment_date || 'N/A'}</td>`;
+            html += `<td>${apt.appointment_time || 'N/A'}</td>`;
+            html += `<td><span style="padding: 4px 8px; border-radius: 4px; background: ${apt.status === 'completed' ? 'rgba(16,185,129,0.2)' : 'rgba(251,191,36,0.2)'}; color: ${apt.status === 'completed' ? '#10b981' : '#fbbf24'};">${apt.status || 'pending'}</span></td>`;
+            html += `<td>${apt.queue_position || 'N/A'}</td>`;
+            html += '</tr>';
+          });
+          
+          html += '</tbody></table>';
+          html += `<p style="margin-top: 16px; color: var(--muted);">Total: ${data.appointments.length} appointments</p>`;
+          listDiv.innerHTML = html;
+        } else {
+          listDiv.innerHTML = '<p>No appointments found.</p>';
+        }
+      } catch (error) {
+        listDiv.innerHTML = `<p style="color: var(--admin-danger);">Error: ${error.message}</p>`;
+      }
+    }
+
+    // Load Queue Data
+    async function loadQueueData() {
+      const listDiv = document.getElementById('queueList');
+      listDiv.innerHTML = '<p>Loading queue data...</p>';
+      
+      try {
+        listDiv.innerHTML = '<p style="color: var(--muted);">Queue management features coming soon.</p>';
+      } catch (error) {
+        listDiv.innerHTML = `<p style="color: var(--admin-danger);">Error: ${error.message}</p>`;
+      }
+    }
+
+    async function deleteDoctor(email) {
+      if (!confirm(`Are you sure you want to delete doctor with email: ${email}?`)) {
+        return;
+      }
+      
+      try {
+        const token = localStorage.getItem('smartHealthcareToken');
+        const response = await fetch(`/api/admin/doctors/${email}`, {
+          method: 'DELETE',
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+          alert('Doctor deleted successfully!');
+          loadDoctors();
+          loadStatistics();
+        } else {
+          alert(`Error: ${data.message}`);
+        }
+      } catch (error) {
+        alert(`Error: ${error.message}`);
+      }
+    }
+
+    function refreshAllData() {
+      loadStatistics();
+      loadDoctors();
+      alert('All data refreshed!');
+    }
+
+    function exportData() {
+      alert('Export functionality coming soon!');
+    }
+
+    function clearCache() {
+      localStorage.clear();
+      alert('Cache cleared! Please login again.');
+      window.location.href = 'admin-login.html';
+    }
+
+    // Initialize
+    loadStatistics();
+    loadDoctors();
+  </script>
+  <script src="static/nav-auth.js"></script>
+</body>
+</html>
+

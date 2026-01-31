@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Booking • Smart Healthcare</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="static/auth-check.js"></script>
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <div class="brand"><div class="brand-mark"></div><span>Smart Healthcare</span></div>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="booking.html" aria-current="page">Booking</a>
+        <a href="queue.html">Queue</a>
+        <a href="prescriptions.html">Prescriptions</a>
+        <a href="doctors.html">Doctors</a>
+        <a class="cta" href="login.html">Login</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="section">
+    <div class="container grid grid-2">
+      <section class="card">
+        <h1 class="h1">Book an Appointment</h1>
+        <p class="muted">Choose specialty, doctor, and preferred time slot.</p>
+        <form class="grid" style="gap:14px; margin-top:12px;">
+          <div>
+            <label for="specialty">Specialty</label>
+            <select id="specialty" required>
+              <option value="">Select specialty</option>
+              <!-- Specialties will be loaded dynamically -->
+            </select>
+          </div>
+          <div>
+            <label for="doctor">Doctor</label>
+            <select id="doctor" required>
+              <option value="">Select doctor</option>
+              <!-- Doctors will be loaded dynamically -->
+            </select>
+          </div>
+          <div>
+            <label for="date">Date</label>
+            <input type="date" id="date" required />
+          </div>
+          <div>
+            <label for="time">Time</label>
+            <input type="time" id="time" required />
+          </div>
+          <div>
+            <label for="symptoms">Symptoms & Prescription Details</label>
+            <textarea id="symptoms" rows="4" placeholder="Describe your symptoms, current medications, and any prescription details you want the doctor to review..." required></textarea>
+          </div>
+          <div>
+            <button type="submit" class="btn primary">Confirm Booking</button>
+          </div>
+        </form>
+      </section>
+
+      <aside class="card">
+        <h2 class="h1" style="font-size:22px;">How it works</h2>
+        <ul class="muted" style="margin:10px 0 0 16px; line-height:1.6;">
+          <li>Pick specialty and doctor</li>
+          <li>Select a convenient date & time</li>
+          <li>Receive confirmation instantly</li>
+        </ul>
+      </aside>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">© <span id="year"></span> Smart Healthcare</div>
+  </footer>
+
+  <script>
+    document.getElementById('year').textContent = new Date().getFullYear();
+    
+    // Load doctors and specialties from API
+    async function loadDoctors() {
+      const specialtySelect = document.getElementById('specialty');
+      const doctorSelect = document.getElementById('doctor');
+      
+      try {
+        const response = await fetch('/api/booking/doctors');
+        const data = await response.json();
+        const doctors = data.doctors || [];
+        
+        // Store doctors data globally for filtering
+        window.doctorsData = doctors;
+        
+        // Get unique specialties
+        const specialties = [...new Set(doctors.map(doctor => doctor.specialty))];
+        
+        // Populate specialty dropdown
+        specialties.forEach(specialty => {
+          const option = document.createElement('option');
+          option.value = specialty;
+          option.textContent = specialty;
+          specialtySelect.appendChild(option);
+        });
+        
+        // Function to filter doctors based on selected specialty
+        function filterDoctors() {
+          const selectedSpecialty = specialtySelect.value;
+          // Clear doctor dropdown completely
+          doctorSelect.innerHTML = '<option value="">Select doctor</option>';
+          
+          if (selectedSpecialty) {
+            // Filter doctors by specialty
+            const filteredDoctors = window.doctorsData.filter(doctor => doctor.specialty === selectedSpecialty);
+            
+            // Add filtered doctors to dropdown
+            filteredDoctors.forEach(doctor => {
+              const option = document.createElement('option');
+              option.value = doctor.id;
+              option.textContent = doctor.name;
+              doctorSelect.appendChild(option);
+            });
+          }
+        }
+        
+        // Add event listener for specialty change
+        specialtySelect.addEventListener('change', function() {
+          console.log('Specialty changed to:', this.value);
+          filterDoctors();
+        });
+        
+        // Initialize with empty doctor dropdown
+        filterDoctors();
+        
+      } catch (error) {
+        console.error('Error loading doctors:', error);
+        alert('Failed to load doctors. Please refresh the page.');
+      }
+    }
+    
+    loadDoctors();
+    
+    // Handle booking form submission
+    document.querySelector('form').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      
+      // Check if user is logged in
+      const token = localStorage.getItem('smartHealthcareToken');
+      if (!token) {
+        alert('Please login first to book an appointment');
+        window.location.href = 'user-login.html';
+        return;
+      }
+      
+      const specialty = document.getElementById('specialty').value;
+      const doctorId = document.getElementById('doctor').value;
+      const date = document.getElementById('date').value;
+      const time = document.getElementById('time').value;
+      const symptoms = document.getElementById('symptoms').value;
+      
+      if (!specialty || !doctorId || !date || !time || !symptoms) {
+        alert('Please fill in all fields');
+        return;
+      }
+      
+      try {
+        // Get doctor name from data
+        let doctorName = 'Unknown Doctor';
+        if (window.doctorsData) {
+          const doctor = window.doctorsData.find(d => d.id === doctorId);
+          if (doctor) doctorName = doctor.name;
+        }
+        
+        // Submit booking to API
+        const response = await fetch('/api/booking/create', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            doctor_id: doctorId,
+            appointment_date: date,
+            appointment_time: time,
+            symptoms: symptoms
+          })
+        });
+        
+        const data = await response.json();
+        
+        if (!response.ok) {
+          throw new Error(data.message || 'Failed to book appointment');
+        }
+        
+        alert(`Appointment booked successfully!\n\nPrescription ID: ${data.booking.prescription_id}\nDoctor: ${doctorName}\nDate: ${date} at ${time}\n\nYour prescription details have been sent to the doctor for review.`);
+        
+        // Reset form
+        this.reset();
+        document.getElementById('doctor').innerHTML = '<option value="">Select doctor</option>';
+      } catch (error) {
+        console.error('Error booking appointment:', error);
+        alert('Failed to book appointment: ' + error.message);
+      }
+    });
+  </script>
+  <script src="static/nav-auth.js"></script>
+</body>
+</html>
